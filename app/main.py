@@ -6,7 +6,7 @@ from fastapi.responses import JSONResponse, Response
 from fastapi.staticfiles import StaticFiles
 
 from app import exceptions
-from app.auth.routes import router as auth_router
+from app.auth import router as auth_router
 from app.fastapi_instance import app as fast_app
 from app.routes import api_router, pages_router
 

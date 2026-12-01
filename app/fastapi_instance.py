@@ -1,13 +1,12 @@
 
-from fastapi import FastAPI
+import logging
+from contextlib import asynccontextmanager
 
+from fastapi import FastAPI
 from starlette.templating import Jinja2Templates
 
-from contextlib import asynccontextmanager
-import logging
+from app.db import Base, engine
 
-from app.db.database import engine
-from app.db.base import Base
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s: %(message)s")
 logger = logging.getLogger("app")
 
@@ -15,7 +14,7 @@ logger = logging.getLogger("app")
 async def lifespan(app: FastAPI):
     logger.info("Starting app — creating DB schema if needed")
     async with engine.begin() as conn:
-        await conn.run_sync(Base.metadata.create_all)
+        # await conn.run_sync(Base.metadata.create_all)
         print(Base.metadata)
     try:
         yield

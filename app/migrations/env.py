@@ -16,12 +16,16 @@ if config.config_file_name is not None:
 
 # add your model's MetaData object here
 # for 'autogenerate' support
+
+from app.student_course import Course, LecturerModel, GradeModel, Student
+from app.auth import User
+
 # базовый класс для моделей sqlalchemy
 from app.db import Base
 # таблица авторизации
 from app import auth
 # модуль с основными моделями
-from app.student_course.models import *
+
 target_metadata = Base.metadata
 # target_metadata = None
 

@@ -3,7 +3,7 @@ from typing import Protocol
 
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.auth.models import User
+from app.auth import User
 from app.student_course.models import Course, Student
 
 

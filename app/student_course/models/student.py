@@ -8,7 +8,7 @@ from sqlalchemy.orm import Mapped, mapped_column, relationship
 from app.db import Base
 
 if TYPE_CHECKING:
-    from .course import Course
+    from .course import Course, GradeModel
 
 
 
@@ -25,4 +25,6 @@ class Student(Base):
         back_populates="students",
         lazy="selectin",
     )
-
+    grades: Mapped[GradeModel] = relationship(
+        "GradeModel", lazy="raise", foreign_keys=["GradeModel.student_id"],
+    )
