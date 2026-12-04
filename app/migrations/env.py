@@ -18,7 +18,7 @@ if config.config_file_name is not None:
 # for 'autogenerate' support
 
 from app.student_course import Course, LecturerModel, GradeModel, Student
-from app.auth import User
+from app.auth import UserModel
 
 # базовый класс для моделей sqlalchemy
 from app.db import Base

@@ -25,6 +25,6 @@ class Student(Base):
         back_populates="students",
         lazy="selectin",
     )
-    grades: Mapped[GradeModel] = relationship(
-        "GradeModel", lazy="raise", foreign_keys=["GradeModel.student_id"],
+    grades: Mapped[list[GradeModel]] = relationship(
+        "GradeModel", lazy="raise", foreign_keys="GradeModel.student_id",
     )

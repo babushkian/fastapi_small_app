@@ -1,25 +1,49 @@
 from collections.abc import Sequence
 
 from app.auth import models
-from app.auth.schemas import UserCreate, UserRead
+from .password import verify_password
+from app.auth.schemas import RegisterUser, UserRead, LoginUser
 from app.exceptions import AlreadyExistsError, NotFoundError
 from app.interfaces import UnitOfWork
+from .sessions import create_session
+from .dtos import WebSessionDTO
+from datetime import datetime, timedelta, UTC
+
+TOKEN_LIFETIME = timedelta(minutes=5)
 
 
 class UserService:
     def __init__(self, uow: UnitOfWork):
         self.uow = uow
 
-    async def create_user(self, dto: UserCreate) -> models.User:
-        user = models.User(
-            username=dto.username,
-            hashed_password=dto.password,
-            is_active=True,
-            token_version=1,
+    async def create_user(self, credentials: RegisterUser) -> models.UserModel:
+        user = models.UserModel(
+            username=credentials.username,
+            password_hash=credentials.password,
         )
-        await self.uow.users.add(user)
+        user = await self.uow.users.add(user)
         await self.uow.commit()
         return user
 
-    async def list(self) -> Sequence[models.User]:
+    async def login(
+        self, credentials: LoginUser
+    ) -> tuple[models.UserModel, str] | None:
+        user = await self.uow.users.get_by_username(credentials.username)
+        if (not user) or (user.is_active is False):
+            return None
+        if not verify_password(credentials.password, user.password_hash):
+            raise None
+
+        s = create_session()
+        session_dto = WebSessionDTO(
+            user_id=user.id,
+            token_hash=s.get("token_hash"),
+            created_at=datetime.now(UTC),
+            expires_at=datetime.now(UTC) + TOKEN_LIFETIME,
+        )
+        await self.uow.users.create_token(session_dto)
+        await self.uow.commit()
+        return user, s.get("token")
+
+    async def list(self) -> Sequence[models.UserModel]:
         return await self.uow.users.list()

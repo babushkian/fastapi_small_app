@@ -45,16 +45,22 @@ class Course(Base):
         back_populates="courses",
         lazy="raise",
     )
-    grades: Mapped[GradeModel] = relationship(
-        "GradeModel", lazy="raise", foreign_keys=["GradeModel.course_id"],
+    grades: Mapped[list[GradeModel]] = relationship(
+        "GradeModel", lazy="raise", foreign_keys="GradeModel.course_id",
     )
 
 class LecturerModel(Base):
     __tablename__ = "lecturers"
     id: Mapped[int] = mapped_column(Integer, primary_key=True, index=True)
     name: Mapped[str] = mapped_column(String, unique=True, index=True, nullable=False)
-    grades: Mapped[GradeModel] = relationship(
-        "GradeModel", lazy="raise", foreign_keys=["GradeModel.lecturer_id"],
+    grades: Mapped[list[GradeModel]] = relationship(
+        "GradeModel", lazy="raise", foreign_keys="GradeModel.lecturer_id",
+    )
+    courses: Mapped[list[Course]] = relationship(
+        "Course",
+        secondary=lecturer_course,
+        back_populates="lecturers",
+        lazy="raise",
     )
 
 class GradeModel(Base):

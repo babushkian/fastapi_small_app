@@ -1,5 +1,5 @@
-from .models import User
 from .routes import router
 
-__all__ =[
-    'router', "User"]
+__all__ = [
+    "router",
+]
