@@ -5,7 +5,7 @@ from .password import verify_password
 from app.auth.schemas import RegisterUser, UserRead, LoginUser
 from app.exceptions import AlreadyExistsError, NotFoundError
 from app.interfaces import UnitOfWork
-from .sessions import create_session
+from .sessions import create_session, hash_token
 from .dtos import WebSessionDTO
 from datetime import datetime, timedelta, UTC
 
@@ -44,6 +44,21 @@ class UserService:
         await self.uow.users.create_token(session_dto)
         await self.uow.commit()
         return user, s.get("token")
+
+    async def logout(self, token: str) -> None:
+        await self.uow.users.delete_token(hash_token(token))
+        await self.uow.commit()
+
+    async def get_current_user(self, session_id: str) -> models.UserModel | None:
+        session = await self.uow.users.get_session(hash_token(session_id))
+
+        if session is None:
+            return None
+        print("user_id:", session.user_id)
+        user = await self.uow.users.get_active_user(session.user_id)
+        print("user:", user)
+        return user
+
 
     async def list(self) -> Sequence[models.UserModel]:
         return await self.uow.users.list()
