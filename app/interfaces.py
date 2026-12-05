@@ -3,9 +3,9 @@ from typing import Protocol
 
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.auth.models import UserModel, SessionModel
-from app.student_course.models import Course, Student
 from app.auth.dtos import WebSessionDTO
+from app.auth.models import SessionModel, UserModel
+from app.student_course.models import Course, Student
 
 
 class StudentRepositoryInterface(Protocol):
@@ -32,9 +32,10 @@ class UserRepositoryInterface(Protocol):
     async def add(self, user: UserModel) -> UserModel: ...
     async def list(self) -> Sequence[UserModel]: ...
     async def create_token(self, session_dto: WebSessionDTO) -> None: ...
-    async def delete_token(self, token_hash:str) -> None: ...
+    async def delete_token(self, token_hash: str) -> None: ...
     async def get_session(self, session_hash: str) -> SessionModel | None: ...
     async def get_active_user(self, user_id: int) -> UserModel | None: ...
+
 
 class UnitOfWork(Protocol):
     students: StudentRepositoryInterface

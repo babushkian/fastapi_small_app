@@ -1,8 +1,8 @@
 from collections.abc import Sequence
 from dataclasses import asdict
-from datetime import datetime, UTC
+from datetime import UTC, datetime
 
-from sqlalchemy import select, delete
+from sqlalchemy import delete, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from .dtos import WebSessionDTO
@@ -51,7 +51,7 @@ class UserRepository:
     async def get_active_user(self, user_id: int) -> UserModel | None:
         usr_res = await self.session.execute(
             select(UserModel).where(
-                UserModel.id == user_id, UserModel.is_active == True
+                UserModel.id == user_id, UserModel.is_active.is_(True)
             )
         )
         user = usr_res.scalar_one_or_none()

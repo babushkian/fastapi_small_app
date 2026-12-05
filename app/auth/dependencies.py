@@ -18,10 +18,9 @@ async def get_current_user(
     session_id: str | None = Cookie(default=None),
 ) -> UserModel:
     if session_id is None:
-        return None
+        raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED)
     svc = UserService(uow)
     user = await svc.get_current_user(session_id)
     if user is None:
         raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED)
     return user
-

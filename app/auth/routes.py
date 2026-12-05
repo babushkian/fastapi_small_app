@@ -1,36 +1,27 @@
-from typing import Annotated
+from typing import Annotated, Any
 
-from fastapi import APIRouter, Depends, Form, status, HTTPException, Response, Cookie
+from fastapi import APIRouter, Cookie, Depends, Form, HTTPException, Response, status
 
-from app.auth.schemas import UserRead, LoginUser
-from app.auth.services import UserService
+from app.auth.schemas import LoginUser, UserRead
+from app.auth.services import TOKEN_LIFETIME, UserService
 from app.dependencies import get_uow
 from app.uow import SQLUnitOfWork
 
-from .password import hash_password
-from .schemas import RegisterUser
-from .sessions import create_session
-from .models import UserModel
 from .dependencies import get_current_user
+from .models import UserModel
+from .schemas import RegisterUser
 
 router = APIRouter()
 
 
-@router.post("/register")
+@router.post("/register", response_model=UserRead, status_code=status.HTTP_201_CREATED)
 async def register_user(
     credentials: Annotated[RegisterUser, Form()],
     uow: Annotated[SQLUnitOfWork, Depends(get_uow)],
-) -> dict:
-    password = hash_password(credentials.password)
-    context = {"password": password}
-    user = UserModel(
-        username=credentials.username, password_hash=hash_password(credentials.password)
-    )
-    await uow.users.add(user)
-    await uow.commit()
-
-    context.update(create_session())
-    return context
+) -> Any:
+    svc = UserService(uow)
+    user = await svc.create_user(credentials)
+    return user
 
 
 @router.post("/login", response_model=UserRead, status_code=status.HTTP_200_OK)
@@ -55,7 +46,7 @@ async def login(
         secure=False,
         samesite="lax",
         path="/",
-        max_age=604800,
+        max_age=int(TOKEN_LIFETIME.total_seconds()),
     )
     return user
 
@@ -67,7 +58,6 @@ async def logout(
     session_id: str | None = Cookie(default=None),
 ):
     if session_id is not None:
-
         svc = UserService(uow)
         await svc.logout(session_id)
         response.delete_cookie(key="session_id")

@@ -1,13 +1,13 @@
 from collections.abc import Sequence
+from datetime import UTC, datetime, timedelta
 
 from app.auth import models
-from .password import verify_password
-from app.auth.schemas import RegisterUser, UserRead, LoginUser
-from app.exceptions import AlreadyExistsError, NotFoundError
+from app.auth.schemas import LoginUser, RegisterUser
 from app.interfaces import UnitOfWork
-from .sessions import create_session, hash_token
+
 from .dtos import WebSessionDTO
-from datetime import datetime, timedelta, UTC
+from .password import hash_password, verify_password
+from .sessions import create_session, hash_token
 
 TOKEN_LIFETIME = timedelta(minutes=5)
 
@@ -19,7 +19,7 @@ class UserService:
     async def create_user(self, credentials: RegisterUser) -> models.UserModel:
         user = models.UserModel(
             username=credentials.username,
-            password_hash=credentials.password,
+            password_hash=hash_password(credentials.password),
         )
         user = await self.uow.users.add(user)
         await self.uow.commit()
@@ -32,18 +32,18 @@ class UserService:
         if (not user) or (user.is_active is False):
             return None
         if not verify_password(credentials.password, user.password_hash):
-            raise None
+            return None
 
         s = create_session()
         session_dto = WebSessionDTO(
             user_id=user.id,
-            token_hash=s.get("token_hash"),
+            token_hash=s.token_hash,
             created_at=datetime.now(UTC),
             expires_at=datetime.now(UTC) + TOKEN_LIFETIME,
         )
         await self.uow.users.create_token(session_dto)
         await self.uow.commit()
-        return user, s.get("token")
+        return user, s.token
 
     async def logout(self, token: str) -> None:
         await self.uow.users.delete_token(hash_token(token))
@@ -58,7 +58,6 @@ class UserService:
         user = await self.uow.users.get_active_user(session.user_id)
         print("user:", user)
         return user
-
 
     async def list(self) -> Sequence[models.UserModel]:
         return await self.uow.users.list()
