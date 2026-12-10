@@ -3,7 +3,10 @@ from dataclasses import asdict
 from datetime import UTC, datetime
 
 from sqlalchemy import delete, select
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
+
+from app.exceptions import AlreadyExistsError
 
 from .dtos import WebSessionDTO
 from .models import SessionModel, UserModel
@@ -49,8 +52,15 @@ class UserRepository:
         return res.scalar_one_or_none()
 
     async def add(self, user: UserModel) -> UserModel:
-        self.session.add(user)
-        await self.session.flush()
+        existing_user = await self.get_by_username(user.username)
+        if existing_user:
+            raise AlreadyExistsError(f"Пользователь {user.username} уже существует!")
+        try:
+            self.session.add(user)
+            await self.session.flush()
+        except IntegrityError:
+            raise AlreadyExistsError(f"Пользователь {user.username} уже существует!")
+
         return user
 
     async def get_active_user(self, user_id: int) -> UserModel | None:
