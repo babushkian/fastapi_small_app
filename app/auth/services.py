@@ -12,7 +12,7 @@ from .sessions import create_session, hash_token
 TOKEN_LIFETIME = timedelta(minutes=5)
 
 
-class UserService:
+class AuthService:
     def __init__(self, uow: UnitOfWork):
         self.uow = uow
 

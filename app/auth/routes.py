@@ -3,11 +3,11 @@ from typing import Annotated, Any
 from fastapi import APIRouter, Cookie, Depends, Form, HTTPException, Response, status
 
 from app.auth.schemas import LoginUser, UserRead
-from app.auth.services import TOKEN_LIFETIME, UserService
+from app.auth.services import TOKEN_LIFETIME, AuthService
 from app.dependencies import get_uow
 from app.uow import SQLUnitOfWork
 
-from .dependencies import get_current_user
+from .dependencies import get_current_user, get_auth_service
 from .models import UserModel
 from .schemas import RegisterUser
 
@@ -17,9 +17,8 @@ router = APIRouter()
 @router.post("/register", response_model=UserRead, status_code=status.HTTP_201_CREATED)
 async def register_user(
     credentials: Annotated[RegisterUser, Form()],
-    uow: Annotated[SQLUnitOfWork, Depends(get_uow)],
+    svc: Annotated[AuthService, Depends(get_auth_service)],
 ) -> Any:
-    svc = UserService(uow)
     user = await svc.create_user(credentials)
     return user
 
@@ -27,10 +26,9 @@ async def register_user(
 @router.post("/login", response_model=UserRead, status_code=status.HTTP_200_OK)
 async def login(
     response: Response,
-    uow: Annotated[SQLUnitOfWork, Depends(get_uow)],
+    svc: Annotated[AuthService, Depends(get_auth_service)],
     credentials: Annotated[LoginUser, Form()],
 ):
-    svc = UserService(uow)
     session = await svc.login(credentials)
     if session is None:
         raise HTTPException(
@@ -54,11 +52,10 @@ async def login(
 @router.post("/logout")
 async def logout(
     response: Response,
-    uow: Annotated[SQLUnitOfWork, Depends(get_uow)],
+    svc: Annotated[AuthService, Depends(get_auth_service)],
     session_id: str | None = Cookie(default=None),
 ):
     if session_id is not None:
-        svc = UserService(uow)
         await svc.logout(session_id)
         response.delete_cookie(key="session_id")
 
@@ -71,7 +68,6 @@ async def me(user: Annotated[UserModel, Depends(get_current_user)]):
 
 
 @router.get("/users", response_model=list[UserRead], status_code=status.HTTP_200_OK)
-async def users_list(uow: Annotated[SQLUnitOfWork, Depends(get_uow)]):
-    svc = UserService(uow)
+async def users_list(svc: Annotated[AuthService, Depends(get_auth_service)],):
     users = await svc.list()
     return users
