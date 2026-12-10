@@ -1,11 +1,8 @@
 import hashlib
 import secrets
-from dataclasses import dataclass
 
-@dataclass(frozen=True)
-class SessionToken:
-    token: str
-    token_hash: str
+from app.auth.dtos import SessionToken
+
 
 def hash_token(token: str) -> str:
     return hashlib.sha256(token.encode("utf-8")).hexdigest()

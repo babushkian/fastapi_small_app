@@ -2,10 +2,9 @@ from collections.abc import Sequence
 from datetime import UTC, datetime, timedelta
 
 from app.auth import models
-from app.auth.schemas import LoginUser, RegisterUser
 from app.interfaces import UnitOfWork
 
-from .dtos import WebSessionDTO
+from .dtos import CredentialsDTO, WebSessionDTO
 from .password import hash_password, verify_password
 from .sessions import create_session, hash_token
 
@@ -16,7 +15,7 @@ class AuthService:
     def __init__(self, uow: UnitOfWork):
         self.uow = uow
 
-    async def create_user(self, credentials: RegisterUser) -> models.UserModel:
+    async def create_user(self, credentials: CredentialsDTO) -> models.UserModel:
         user = models.UserModel(
             username=credentials.username,
             password_hash=hash_password(credentials.password),
@@ -26,7 +25,7 @@ class AuthService:
         return user
 
     async def login(
-        self, credentials: LoginUser
+        self, credentials: CredentialsDTO
     ) -> tuple[models.UserModel, str] | None:
         user = await self.uow.users.get_by_username(credentials.username)
         if (not user) or (user.is_active is False):
@@ -35,22 +34,23 @@ class AuthService:
             return None
 
         s = create_session()
+        now = datetime.now(UTC)
         session_dto = WebSessionDTO(
             user_id=user.id,
             token_hash=s.token_hash,
-            created_at=datetime.now(UTC),
-            expires_at=datetime.now(UTC) + TOKEN_LIFETIME,
+            created_at=now,
+            expires_at=now + TOKEN_LIFETIME,
         )
-        await self.uow.users.create_token(session_dto)
+        await self.uow.sessions.create_token(session_dto)
         await self.uow.commit()
         return user, s.token
 
     async def logout(self, token: str) -> None:
-        await self.uow.users.delete_token(hash_token(token))
+        await self.uow.sessions.delete_token(hash_token(token))
         await self.uow.commit()
 
     async def get_current_user(self, session_id: str) -> models.UserModel | None:
-        session = await self.uow.users.get_session(hash_token(session_id))
+        session = await self.uow.sessions.get_valid(hash_token(session_id))
 
         if session is None:
             return None

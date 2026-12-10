@@ -4,10 +4,10 @@ from fastapi import APIRouter, Cookie, Depends, Form, HTTPException, Response, s
 
 from app.auth.schemas import LoginUser, UserRead
 from app.auth.services import TOKEN_LIFETIME, AuthService
-from app.dependencies import get_uow
-from app.uow import SQLUnitOfWork
 
-from .dependencies import get_current_user, get_auth_service
+from .cookies import delete_session_cookie, set_session_cookie
+from .dependencies import get_auth_service, get_current_user
+from .dtos import CredentialsDTO
 from .models import UserModel
 from .schemas import RegisterUser
 
@@ -19,7 +19,8 @@ async def register_user(
     credentials: Annotated[RegisterUser, Form()],
     svc: Annotated[AuthService, Depends(get_auth_service)],
 ) -> Any:
-    user = await svc.create_user(credentials)
+    data = CredentialsDTO(credentials.username, credentials.password)
+    user = await svc.create_user(data)
     return user
 
 
@@ -29,7 +30,8 @@ async def login(
     svc: Annotated[AuthService, Depends(get_auth_service)],
     credentials: Annotated[LoginUser, Form()],
 ):
-    session = await svc.login(credentials)
+    data = CredentialsDTO(credentials.username, credentials.password)
+    session = await svc.login(data)
     if session is None:
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
@@ -37,15 +39,7 @@ async def login(
         )
     user, token = session
     print(token)
-    response.set_cookie(
-        key="session_id",
-        value=token,
-        httponly=True,
-        secure=False,
-        samesite="lax",
-        path="/",
-        max_age=int(TOKEN_LIFETIME.total_seconds()),
-    )
+    set_session_cookie(response, token)
     return user
 
 
@@ -53,12 +47,11 @@ async def login(
 async def logout(
     response: Response,
     svc: Annotated[AuthService, Depends(get_auth_service)],
-    session_id: str | None = Cookie(default=None),
+    session_id: Annotated[str | None, Cookie()] = None,
 ):
     if session_id is not None:
         await svc.logout(session_id)
-        response.delete_cookie(key="session_id")
-
+    delete_session_cookie(response)
     return {"message": "Вы вышли из системы"}
 
 
@@ -68,6 +61,8 @@ async def me(user: Annotated[UserModel, Depends(get_current_user)]):
 
 
 @router.get("/users", response_model=list[UserRead], status_code=status.HTTP_200_OK)
-async def users_list(svc: Annotated[AuthService, Depends(get_auth_service)],):
+async def users_list(
+    svc: Annotated[AuthService, Depends(get_auth_service)],
+):
     users = await svc.list()
     return users

@@ -15,4 +15,4 @@ def create_uow[T: UnitOfWork](
     return dependency
 
 
-get_uow = create_uow(SQLUnitOfWork)
+get_uow: Callable[[], AsyncGenerator[SQLUnitOfWork]] = create_uow(SQLUnitOfWork)

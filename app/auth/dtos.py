@@ -8,3 +8,15 @@ class WebSessionDTO:
     token_hash: str
     expires_at: datetime
     created_at: datetime
+
+
+@dataclass(frozen=True)
+class CredentialsDTO:
+    username: str
+    password: str
+
+
+@dataclass(frozen=True)
+class SessionToken:
+    token: str
+    token_hash: str
