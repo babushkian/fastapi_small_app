@@ -3,8 +3,9 @@ from datetime import UTC, datetime, timedelta
 
 from app.auth import models
 from app.interfaces import UnitOfWork
+from app.exceptions import UserNotFoundError, WrongPasswordError
 
-from .dtos import CredentialsDTO, WebSessionDTO
+from .dtos import CredentialsDTO, WebSessionDTO, ChangePasswordDTO
 from .password import hash_password, verify_password
 from .sessions import create_session, hash_token
 
@@ -61,3 +62,15 @@ class AuthService:
 
     async def list(self) -> Sequence[models.UserModel]:
         return await self.uow.users.list()
+
+    async def change_password(self,user_id, passwords: ChangePasswordDTO) -> models.UserModel:
+        user = await self.uow.users.get(user_id)
+        if user is None:
+            raise UserNotFoundError(f"Не обнаружен пользователь {user_id}.")
+        if not verify_password(passwords.old_password, user.password_hash):
+            raise WrongPasswordError("Неверный пароль.")
+        user.password_hash = hash_password(passwords.new_password)
+
+        await self.uow.sessions.delete_by_user_id(user.id)
+        await self.uow.commit()
+        return user

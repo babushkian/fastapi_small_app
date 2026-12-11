@@ -20,3 +20,9 @@ class LoginUser(BaseModel):
     password: str
 
     model_config = ConfigDict(extra="forbid")
+
+class ChangePassword(BaseModel):
+    old_password: str = Field(min_length=4, max_length=32)
+    new_password: str = Field(min_length=4, max_length=32)
+
+    model_config = ConfigDict(extra="forbid")

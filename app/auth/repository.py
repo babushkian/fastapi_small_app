@@ -16,7 +16,6 @@ class AuthRepository:
     def __init__(self, session: AsyncSession):
         self.session = session
 
-
     async def create_token(self, session_dto: WebSessionDTO) -> None:
         session = SessionModel(**asdict(session_dto))
         self.session.add(session)
@@ -34,8 +33,23 @@ class AuthRepository:
         result = await self.session.execute(stmt)
         return result.scalar_one_or_none()
 
-    async def delete_expired_sessions(self) -> None:
+    async def get_by_user_id(self, user_id: int) -> SessionModel | None:
+        stmt = select(SessionModel).where(SessionModel.user_id == user_id)
+        result = await self.session.execute(stmt)
+        return result.scalar_one_or_none()
+
+
+
+    async def delete(self, session_id: int) -> None:
+        stmt = delete(SessionModel).where(SessionModel.id == session_id)
+        await self.session.execute(stmt)
+
+    async def delete_expired(self) -> None:
         stmt = delete(SessionModel).where(SessionModel.expires_at < datetime.now(UTC))
+        await self.session.execute(stmt)
+
+    async def delete_by_user_id(self, user_id: int) -> None:
+        stmt = delete(SessionModel).where(SessionModel.user_id == user_id)
         await self.session.execute(stmt)
 
 

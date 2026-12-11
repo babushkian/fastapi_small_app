@@ -2,12 +2,12 @@ from typing import Annotated, Any
 
 from fastapi import APIRouter, Cookie, Depends, Form, HTTPException, Response, status
 
-from app.auth.schemas import LoginUser, UserRead
+from app.auth.schemas import LoginUser, UserRead, ChangePassword
 from app.auth.services import TOKEN_LIFETIME, AuthService
 
 from .cookies import delete_session_cookie, set_session_cookie
 from .dependencies import get_auth_service, get_current_user
-from .dtos import CredentialsDTO
+from .dtos import CredentialsDTO, ChangePasswordDTO
 from .models import UserModel
 from .schemas import RegisterUser
 
@@ -53,6 +53,27 @@ async def logout(
         await svc.logout(session_id)
     delete_session_cookie(response)
     return {"message": "Вы вышли из системы"}
+
+
+@router.post(
+    "/change_password",
+    response_model=UserRead,
+)
+async def change_password(
+    response: Response,
+    svc: Annotated[AuthService, Depends(get_auth_service)],
+    passwords: Annotated[ChangePassword, Form()],
+    user: Annotated[UserModel, Depends(get_current_user)],
+):
+    if passwords.new_password == passwords.old_password:
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
+            detail="Новый и старый пароли не должны совпадать.",
+        )
+    data = ChangePasswordDTO(**passwords.model_dump())
+    user = await svc.change_password(user.id, data)
+    delete_session_cookie(response)
+    return user
 
 
 @router.get("/current_user", response_model=UserRead, status_code=status.HTTP_200_OK)

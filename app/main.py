@@ -34,7 +34,7 @@ async def not_found_handler(request, exc: exceptions.NotFoundError):
 
 @fast_app.exception_handler(exceptions.AlreadyExistsError)
 async def conflict_handler(request, exc: exceptions.AlreadyExistsError):
-    return JSONResponse({"detail": str(exc)}, status_code=status.HTTP_400_BAD_REQUEST)
+    return JSONResponse({"detail": str(exc)}, status_code=status.HTTP_409_CONFLICT)
 
 
 @fast_app.exception_handler(exceptions.BusinessError)

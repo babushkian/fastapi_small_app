@@ -20,3 +20,9 @@ class CredentialsDTO:
 class SessionToken:
     token: str
     token_hash: str
+
+
+@dataclass(frozen=True)
+class ChangePasswordDTO:
+    old_password: str
+    new_password: str
