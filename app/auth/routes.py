@@ -14,15 +14,20 @@ from starlette.responses import HTMLResponse, RedirectResponse
 from app.fastapi_instance import templates
 router = APIRouter()
 
+@router.get("/register", response_class=HTMLResponse)
+async def register_get(request:Request):
+    return templates.TemplateResponse(request, "auth/register.html", context={"title":"Регистрация"})
 
-@router.post("/register", response_model=UserRead, status_code=status.HTTP_201_CREATED)
+@router.post("/register", response_class=RedirectResponse,status_code=status.HTTP_303_SEE_OTHER)
 async def register_user(
     credentials: Annotated[RegisterUser, Form()],
     svc: Annotated[AuthService, Depends(get_auth_service)],
 ) -> Any:
+    # TODO сделать сравнение двух введенных паролей
     data = CredentialsDTO(credentials.username, credentials.password)
-    user = await svc.create_user(data)
-    return user
+    await svc.create_user(data)
+    response = RedirectResponse(url="/auth/login", status_code=status.HTTP_303_SEE_OTHER)
+    return response
 
 @router.get("/login", response_class=HTMLResponse)
 async def login_get(request:Request):
