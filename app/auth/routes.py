@@ -1,6 +1,6 @@
 from typing import Annotated, Any
 
-from fastapi import APIRouter, Cookie, Depends, Form, HTTPException, Response, status
+from fastapi import APIRouter, Cookie, Depends, Form, HTTPException, Response, status, Request
 
 from app.auth.schemas import LoginUser, UserRead, ChangePassword
 from app.auth.services import TOKEN_LIFETIME, AuthService
@@ -10,7 +10,8 @@ from .dependencies import get_auth_service, get_current_user
 from .dtos import CredentialsDTO, ChangePasswordDTO
 from .models import UserModel
 from .schemas import RegisterUser
-
+from starlette.responses import HTMLResponse, RedirectResponse
+from app.fastapi_instance import templates
 router = APIRouter()
 
 
@@ -23,24 +24,27 @@ async def register_user(
     user = await svc.create_user(data)
     return user
 
+@router.get("/login", response_class=HTMLResponse)
+async def login_get(request:Request):
+    return templates.TemplateResponse(request, "auth/login.html", context= {"title":"Логин"})
 
-@router.post("/login", response_model=UserRead, status_code=status.HTTP_200_OK)
-async def login(
-    response: Response,
+@router.post("/login", response_class=RedirectResponse,status_code=status.HTTP_303_SEE_OTHER)
+async def login_post(
     svc: Annotated[AuthService, Depends(get_auth_service)],
     credentials: Annotated[LoginUser, Form()],
 ):
     data = CredentialsDTO(credentials.username, credentials.password)
     session = await svc.login(data)
     if session is None:
+        # TODO заменить на страницу
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
             detail="Incorrect username or password",
         )
     user, token = session
-    print(token)
+    response = RedirectResponse(url="/", status_code=status.HTTP_303_SEE_OTHER)
     set_session_cookie(response, token)
-    return user
+    return response
 
 
 @router.post("/logout")
