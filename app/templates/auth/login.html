@@ -1,0 +1,22 @@
+{% extends 'base.html' %}
+{% block content %}
+<div style="min-width: 12rem; width: 40rem; margin: 2rem auto ;">
+    <h1 style="text-align: center; margin: 1rem;">Вход в систему</h1>
+
+    <form action="{{ url_for('login') }}" method="post">
+
+        <div class="row_content row_grid_2">
+            <label for="login_username">Пользователь</label>
+            <input type="text" id="login_username" name="username" placeholder="Логин" required>
+        </div>
+        <div class="row_content row_grid_2">
+            <label for="login_password">Пароль</label>
+            <input type="password" id="login_password" name="password" placeholder="Пароль" required>
+        </div>
+        <div class="row_content">
+            <input type="submit" value="Войти">
+        </div>
+
+    </form>
+</div>
+{% endblock content %}

@@ -1,32 +1,35 @@
 <!DOCTYPE html>
-<html lang="ru">
+<html lang="en">
 <head>
-    <meta charset="UTF-8">
+    <meta charset="UTF-8"/>
+    <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
     <title>{% block title %}
-        {{ title }}
+        Заголовок
+        <!-- {{ title }}-->
         {% endblock %}</title>
-    <meta name="viewport" content="width=device-width, initial-scale=1">
-   {{ url_for('static', path='css/style.css') }}
-  <link rel="stylesheet" href="{{ url_for('static', path='css/style.css') }}">
+    <link rel="stylesheet" href="{{ url_for('static', path='css/style.css') }}">
 </head>
 <body>
-    <header>
-        <h1>Добро пожаловать на сайт</h1>
-        <nav>
-            <a href="/">Главная</a> |
-            <a href="/about">О нас</a> |
-            <a href="/contact">Контакты</a>
-        </nav>
-    </header>
-
-    <main>
-        {% block content %}
-        <p>Содержимое страницы по умолчанию.</p>
-        {% endblock %}
-    </main>
-
-    <footer>
-        <p>&copy; 2025 Мой сайт. Все права защищены.</p>
-    </footer>
+<div class="header">
+    <nav class="header__row">
+        <div class="links_block">
+                <a href=""> Оборудование </a>
+                <a href="">Заявки на ремонт</a>
+        </div>
+        <div class="user_block">
+            <span>Выся Пупкин (студент)</span>
+            <form action="" method="get">
+                <button type="submit">выйти</button>
+            </form>
+        </div>
+    </nav>
+</div>
+<div class="content">
+    <div class="content__window">
+        {% block content %} {% endblock content %}
+    </div>
+</div>
+{% block js%}
+{% endblock js%}
 </body>
 </html>

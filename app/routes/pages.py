@@ -6,4 +6,4 @@ router = APIRouter()
 
 @router.get("/abba", response_class=HTMLResponse)
 async def index(request:Request):
-    return templates.TemplateResponse(request, "index.html", context= {"title":"Home"})
+    return templates.TemplateResponse(request, "auth/login.html", context= {"title":"Home"})
