@@ -1,53 +1,83 @@
 from typing import Annotated, Any
+from urllib.parse import urlencode
 
-from fastapi import APIRouter, Cookie, Depends, Form, HTTPException, Response, status, Request
+from fastapi import (
+    APIRouter,
+    Cookie,
+    Depends,
+    Form,
+    HTTPException,
+    Request,
+    Response,
+    status,
+)
+from starlette.responses import HTMLResponse, RedirectResponse
 
-from app.auth.schemas import LoginUser, UserRead, ChangePassword
+from app.auth.schemas import ChangePassword, LoginUser, UserRead
 from app.auth.services import TOKEN_LIFETIME, AuthService
+from app.fastapi_instance import templates
 
 from .cookies import delete_session_cookie, set_session_cookie
 from .dependencies import get_auth_service, get_current_user
-from .dtos import CredentialsDTO, ChangePasswordDTO
+from .dtos import ChangePasswordDTO, CredentialsDTO
 from .models import UserModel
 from .schemas import RegisterUser
-from starlette.responses import HTMLResponse, RedirectResponse
-from app.fastapi_instance import templates
+
 router = APIRouter()
 
-@router.get("/register", response_class=HTMLResponse)
-async def register_get(request:Request):
-    return templates.TemplateResponse(request, "auth/register.html", context={"title":"Регистрация"})
 
-@router.post("/register", response_class=RedirectResponse,status_code=status.HTTP_303_SEE_OTHER)
+@router.get("/register", response_class=HTMLResponse)
+async def register_get(request: Request):
+    return templates.TemplateResponse(
+        request, "auth/register.html", context={"title": "Регистрация"}
+    )
+
+
+@router.post(
+    "/register", response_class=RedirectResponse, status_code=status.HTTP_303_SEE_OTHER
+)
 async def register_user(
+    request: Request,
     credentials: Annotated[RegisterUser, Form()],
     svc: Annotated[AuthService, Depends(get_auth_service)],
 ) -> Any:
     # TODO сделать сравнение двух введенных паролей
+    # TODO обработка ошибки, что такой пользователь уже зарегистрирован
     data = CredentialsDTO(credentials.username, credentials.password)
-    await svc.create_user(data)
-    response = RedirectResponse(url="/auth/login", status_code=status.HTTP_303_SEE_OTHER)
+    user = await svc.create_user(data)
+
+    base_url = str(request.url_for("login_page"))
+    params = {"category": "success", "message": f"Пользователь \"{user.username}\" успешно зарегистрирован."}
+    full_url = f"{base_url}?{urlencode(params, doseq=True)}"
+    response = RedirectResponse(url=full_url, status_code=status.HTTP_303_SEE_OTHER)
     return response
 
-@router.get("/login", response_class=HTMLResponse)
-async def login_get(request:Request):
-    return templates.TemplateResponse(request, "auth/login.html", context= {"title":"Логин"})
 
-@router.post("/login", response_class=RedirectResponse,status_code=status.HTTP_303_SEE_OTHER)
+@router.get("/login", name="login_page", response_class=HTMLResponse)
+async def login_page(request: Request):
+    return templates.TemplateResponse(
+        request, "auth/login.html", context={"title": "Логин"}
+    )
+
+
+@router.post(
+    "/login", response_class=RedirectResponse, status_code=status.HTTP_303_SEE_OTHER
+)
 async def login_post(
+    request: Request,
     svc: Annotated[AuthService, Depends(get_auth_service)],
     credentials: Annotated[LoginUser, Form()],
 ):
     data = CredentialsDTO(credentials.username, credentials.password)
     session = await svc.login(data)
     if session is None:
-        # TODO заменить на страницу
-        raise HTTPException(
-            status_code=status.HTTP_401_UNAUTHORIZED,
-            detail="Incorrect username or password",
-        )
-    user, token = session
-    response = RedirectResponse(url="/", status_code=status.HTTP_303_SEE_OTHER)
+        base_url = str(request.url_for("login_page"))
+        params = {"category": "error", "message": "Неверные пользователь или пароль."}
+        full_url = f"{base_url}?{urlencode(params, doseq=True)}"
+        return RedirectResponse(full_url, status_code=status.HTTP_303_SEE_OTHER)
+        
+    _, token = session
+    response = RedirectResponse(url=request.url_for("homepage"), status_code=status.HTTP_303_SEE_OTHER)
     set_session_cookie(response, token)
     return response
 
@@ -64,27 +94,40 @@ async def logout(
     return {"message": "Вы вышли из системы"}
 
 
+# TODO заходить только в авторизованном виде
+@router.get("/change_password", name="change_password_page",response_class=HTMLResponse)
+async def change_password_page(request: Request):
+    return templates.TemplateResponse(
+        request, "auth/change_password.html", context={"title": "Изменение пароля"}
+    )
+
+# TODO если неавторизованный пользователь отправляет запрос на замену пароля, его должно редиректить на логин. Но это и так юудет сделано
 @router.post(
     "/change_password",
-    response_model=UserRead,
+    response_class=RedirectResponse,
 )
 async def change_password(
-    response: Response,
+    request: Request,
     svc: Annotated[AuthService, Depends(get_auth_service)],
     passwords: Annotated[ChangePassword, Form()],
     user: Annotated[UserModel, Depends(get_current_user)],
 ):
     if passwords.new_password == passwords.old_password:
-        raise HTTPException(
-            status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
-            detail="Новый и старый пароли не должны совпадать.",
-        )
+        base_url = str(request.url_for("change_password_page"))
+        params = {"category": "error", "message": "Новый и старый пароли не должны совпадать."}
+        full_url = f"{base_url}?{urlencode(params, doseq=True)}"
+        return RedirectResponse(full_url, status_code=status.HTTP_303_SEE_OTHER)
+
+        
     data = ChangePasswordDTO(**passwords.model_dump())
     user = await svc.change_password(user.id, data)
+    response = RedirectResponse(
+        url="/auth/login", status_code=status.HTTP_303_SEE_OTHER
+    )
     delete_session_cookie(response)
-    return user
+    return response
 
-
+# TODO только для авторизованного пользователя
 @router.get("/current_user", response_model=UserRead, status_code=status.HTTP_200_OK)
 async def me(user: Annotated[UserModel, Depends(get_current_user)]):
     return user

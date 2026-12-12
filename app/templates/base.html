@@ -31,6 +31,55 @@
         {% block content %} {% endblock content %}
     </div>
 </div>
+<div class="toast-container" id="notification-container" aria-live="polite" aria-atomic="false"></div>
+
+
+<script>
+    function showNotification(type, message, timeout = 5000) {
+    const container = document.getElementById('notification-container');
+    if (!container) return;
+
+    const titles = {
+        success: 'Успех',
+        info: 'Информация',
+        error: 'Ошибка'
+    };
+
+    const toast = document.createElement('div');
+    toast.className = `toast toast--${type}`;
+    toast.innerHTML = `
+        <div class="toast__body">
+            <span class="toast__title">${titles[type] || 'Уведомление'}</span>
+            <p class="toast__message">${message}</p>
+        </div>
+        <button class="toast__close" type="button" aria-label="Закрыть уведомление">×</button>
+    `;
+
+    const removeToast = () => {
+        if (!toast.classList.contains('toast--hide')) {
+            toast.classList.add('toast--hide');
+            toast.addEventListener('animationend', () => toast.remove(), { once: true });
+        }
+    };
+
+    const closeButton = toast.querySelector('.toast__close');
+    closeButton.addEventListener('click', () => {
+        clearTimeout(timerId);
+        removeToast();
+    });
+
+    container.appendChild(toast);
+
+    const timerId = setTimeout(removeToast, timeout);
+}
+
+
+    const params = new URLSearchParams(window.location.search);
+    if  (params.has('category') & params.has('message')) {
+        showNotification(params.get('category'), params.get('message'))
+    }
+
+</script>
 {% block js%}
 {% endblock js%}
 </body>
