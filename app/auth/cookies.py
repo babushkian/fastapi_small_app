@@ -1,7 +1,6 @@
 from fastapi import Response
 
-from .services import TOKEN_LIFETIME
-
+from app.settings import settings
 
 def set_session_cookie(response: Response, token: str) -> None:
     response.set_cookie(
@@ -11,7 +10,7 @@ def set_session_cookie(response: Response, token: str) -> None:
         secure=False,
         samesite="lax",
         path="/",
-        max_age=int(TOKEN_LIFETIME.total_seconds()),
+        max_age=int(settings.session_lifetime.total_seconds()),
     )
 
 def delete_session_cookie(response: Response) -> None:

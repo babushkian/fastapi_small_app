@@ -4,12 +4,11 @@ from datetime import UTC, datetime, timedelta
 from app.auth import models
 from app.exceptions import AuthenticationError
 from app.interfaces import UnitOfWork
+from app.settings import settings
 
 from .dtos import ChangePasswordDTO, CredentialsDTO, WebSessionDTO
 from .password import hash_password, verify_password
-from .sessions import create_session, hash_token
-
-TOKEN_LIFETIME = timedelta(minutes=5)
+from .sessions import create_session, get_csrf_token, hash_token
 
 
 class AuthService:
@@ -17,9 +16,12 @@ class AuthService:
         self.uow = uow
 
     async def create_user(self, credentials: CredentialsDTO) -> models.UserModel:
+        now = datetime.now(UTC)
         user = models.UserModel(
             username=credentials.username,
             password_hash=hash_password(credentials.password),
+            created_at=now,
+            expires_at=now + settings.password_lifetime,
         )
         user = await self.uow.users.add(user)
         await self.uow.commit()
@@ -40,7 +42,10 @@ class AuthService:
             user_id=user.id,
             token_hash=s.token_hash,
             created_at=now,
-            expires_at=now + TOKEN_LIFETIME,
+            expires_at=now + settings.session_lifetime,
+            flash_messages=[],
+            csrf_token=get_csrf_token()
+
         )
         await self.uow.sessions.create_token(session_dto)
         await self.uow.commit()
@@ -53,9 +58,9 @@ class AuthService:
     async def get_current_session(self, session_id: str) -> models.SessionModel | None:
         return await self.uow.sessions.get_valid(hash_token(session_id))
 
-
-
-    async def get_current_user(self, session: models.SessionModel) -> models.UserModel | None:
+    async def get_current_user(
+        self, session: models.SessionModel
+    ) -> models.UserModel | None:
         user = await self.uow.users.get_active_user(session.user_id)
         return user
 

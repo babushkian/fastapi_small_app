@@ -8,6 +8,9 @@ class WebSessionDTO:
     token_hash: str
     expires_at: datetime
     created_at: datetime
+    flash_messages: list
+    # TODO не должен быть None
+    csrf_token: str | None
 
 
 @dataclass(frozen=True)

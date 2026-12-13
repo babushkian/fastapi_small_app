@@ -6,7 +6,6 @@ from fastapi import (
     Cookie,
     Depends,
     Form,
-    HTTPException,
     Request,
     Response,
     status,
@@ -14,13 +13,13 @@ from fastapi import (
 from starlette.responses import HTMLResponse, RedirectResponse
 
 from app.auth.schemas import ChangePassword, LoginUser, UserRead
-from app.auth.services import TOKEN_LIFETIME, AuthService
+from app.auth.services import AuthService
 from app.fastapi_instance import templates
 
 from .cookies import delete_session_cookie, set_session_cookie
-from .dependencies import get_auth_service, get_current_user
+from .dependencies import get_auth_service, get_current_session, get_current_user
 from .dtos import ChangePasswordDTO, CredentialsDTO
-from .models import UserModel
+from .models import SessionModel, UserModel
 from .schemas import RegisterUser
 
 router = APIRouter()
@@ -47,7 +46,10 @@ async def register_user(
     user = await svc.create_user(data)
 
     base_url = str(request.url_for("login_page"))
-    params = {"category": "success", "message": f"Пользователь \"{user.username}\" успешно зарегистрирован."}
+    params = {
+        "category": "success",
+        "message": f'Пользователь "{user.username}" успешно зарегистрирован.',
+    }
     full_url = f"{base_url}?{urlencode(params, doseq=True)}"
     response = RedirectResponse(url=full_url, status_code=status.HTTP_303_SEE_OTHER)
     return response
@@ -75,9 +77,11 @@ async def login_post(
         params = {"category": "error", "message": "Неверные пользователь или пароль."}
         full_url = f"{base_url}?{urlencode(params, doseq=True)}"
         return RedirectResponse(full_url, status_code=status.HTTP_303_SEE_OTHER)
-        
+
     _, token = session
-    response = RedirectResponse(url=request.url_for("homepage"), status_code=status.HTTP_303_SEE_OTHER)
+    response = RedirectResponse(
+        url=request.url_for("homepage"), status_code=status.HTTP_303_SEE_OTHER
+    )
     set_session_cookie(response, token)
     return response
 
@@ -95,13 +99,19 @@ async def logout(
 
 
 # TODO заходить только в авторизованном виде
-@router.get("/change_password", name="change_password_page",response_class=HTMLResponse)
-async def change_password_page(request: Request):
+@router.get(
+    "/change_password", name="change_password_page", response_class=HTMLResponse
+)
+async def change_password_page(
+    request: Request, session: Annotated[SessionModel, Depends(get_current_session)]
+):
     return templates.TemplateResponse(
-        request, "auth/change_password.html", context={"title": "Изменение пароля"}
+        request,
+        "auth/change_password.html",
+        context={"title": "Изменение пароля", "csrf_token": session.csrf_token},
     )
 
-# TODO если неавторизованный пользователь отправляет запрос на замену пароля, его должно редиректить на логин. Но это и так юудет сделано
+
 @router.post(
     "/change_password",
     response_class=RedirectResponse,
@@ -114,11 +124,13 @@ async def change_password(
 ):
     if passwords.new_password == passwords.old_password:
         base_url = str(request.url_for("change_password_page"))
-        params = {"category": "error", "message": "Новый и старый пароли не должны совпадать."}
+        params = {
+            "category": "error",
+            "message": "Новый и старый пароли не должны совпадать.",
+        }
         full_url = f"{base_url}?{urlencode(params, doseq=True)}"
         return RedirectResponse(full_url, status_code=status.HTTP_303_SEE_OTHER)
 
-        
     data = ChangePasswordDTO(**passwords.model_dump())
     user = await svc.change_password(user.id, data)
     response = RedirectResponse(
@@ -126,6 +138,7 @@ async def change_password(
     )
     delete_session_cookie(response)
     return response
+
 
 # TODO только для авторизованного пользователя
 @router.get("/current_user", response_model=UserRead, status_code=status.HTTP_200_OK)
