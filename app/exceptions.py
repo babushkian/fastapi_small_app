@@ -6,6 +6,9 @@ class AlreadyExistsError(Exception):
     """Resource conflict / already exists."""
 
 
+class CSRFError(Exception):
+    """CSRF error."""
+
 class BusinessError(Exception):
     """Generic business error."""
 

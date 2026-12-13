@@ -17,7 +17,12 @@ from app.auth.services import AuthService
 from app.fastapi_instance import templates
 
 from .cookies import delete_session_cookie, set_session_cookie
-from .dependencies import get_auth_service, get_current_session, get_current_user
+from .dependencies import (
+    get_auth_service,
+    get_current_session,
+    get_current_user,
+    verify_csrf,
+)
 from .dtos import ChangePasswordDTO, CredentialsDTO
 from .models import SessionModel, UserModel
 from .schemas import RegisterUser
@@ -114,7 +119,7 @@ async def change_password_page(
 
 @router.post(
     "/change_password",
-    response_class=RedirectResponse,
+    response_class=RedirectResponse, dependencies=[Depends(verify_csrf)],
 )
 async def change_password(
     request: Request,

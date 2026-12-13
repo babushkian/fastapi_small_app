@@ -12,10 +12,14 @@ from .sessions import create_session, get_csrf_token, hash_token
 
 
 class AuthService:
+    """Сервис для аутентификации и управления пользователями."""
+
     def __init__(self, uow: UnitOfWork):
+        """Инициализация сервиса через unit of work."""
         self.uow = uow
 
     async def create_user(self, credentials: CredentialsDTO) -> models.UserModel:
+        """Создаёт нового пользователя с хэшем пароля."""
         now = datetime.now(UTC)
         user = models.UserModel(
             username=credentials.username,
@@ -30,6 +34,7 @@ class AuthService:
     async def login(
         self, credentials: CredentialsDTO
     ) -> tuple[models.UserModel, str] | None:
+        """Авторизует пользователя, создаёт сессию и возвращает пользователя с токеном."""
         user = await self.uow.users.get_by_username(credentials.username)
         if (not user) or (user.is_active is False):
             return None
@@ -44,32 +49,37 @@ class AuthService:
             created_at=now,
             expires_at=now + settings.session_lifetime,
             flash_messages=[],
-            csrf_token=get_csrf_token()
-
+            csrf_token=get_csrf_token(),
         )
         await self.uow.sessions.create_token(session_dto)
         await self.uow.commit()
         return user, s.token
 
     async def logout(self, token: str) -> None:
+        """Завершает сессию по токену."""
         await self.uow.sessions.delete_token(hash_token(token))
         await self.uow.commit()
 
     async def get_current_session(self, session_id: str) -> models.SessionModel | None:
+        """Возвращает валидную сессию по токену."""
         return await self.uow.sessions.get_valid(hash_token(session_id))
 
     async def get_current_user(
         self, session: models.SessionModel
     ) -> models.UserModel | None:
+        """Возвращает активного пользователя по сессии."""
         user = await self.uow.users.get_active_user(session.user_id)
         return user
 
     async def list(self) -> Sequence[models.UserModel]:
+        """Возвращает всех пользователей."""
+
         return await self.uow.users.list()
 
     async def change_password(
         self, user_id: int, passwords: ChangePasswordDTO
     ) -> models.UserModel:
+        """Меняет пароль пользователя и инвалидирует все сессии данного пользователя."""
         user = await self.uow.users.get(user_id)
         if user is None:
             raise AuthenticationError(f"Не обнаружен пользователь {user_id}.")
@@ -78,6 +88,9 @@ class AuthService:
         if not verify_password(passwords.old_password, user.password_hash):
             raise AuthenticationError("Ошибочный текущий пароль пароль.")
         user.password_hash = hash_password(passwords.new_password)
+        now = datetime.now(UTC)
+        user.created_at = now
+        user.expires_at = now + settings.password_lifetime
 
         await self.uow.sessions.delete_by_user_id(user.id)
         await self.uow.commit()
