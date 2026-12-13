@@ -50,11 +50,12 @@ class AuthService:
         await self.uow.sessions.delete_token(hash_token(token))
         await self.uow.commit()
 
-    async def get_current_user(self, session_id: str) -> models.UserModel | None:
-        session = await self.uow.sessions.get_valid(hash_token(session_id))
+    async def get_current_session(self, session_id: str) -> models.SessionModel | None:
+        return await self.uow.sessions.get_valid(hash_token(session_id))
 
-        if session is None:
-            return None
+
+
+    async def get_current_user(self, session: models.SessionModel) -> models.UserModel | None:
         user = await self.uow.users.get_active_user(session.user_id)
         return user
 

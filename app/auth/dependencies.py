@@ -9,25 +9,39 @@ from app.interfaces import UnitOfWork
 
 from .services import AuthService
 
-if TYPE_CHECKING:
-    from .models import UserModel
+
+from .models import UserModel, SessionModel
+
+
+def get_auth_service(
+    uow: Annotated[UnitOfWork, Depends(get_uow)],
+) -> AuthService:
+    return AuthService(uow)
+
+
+async def get_current_session(
+    svc: Annotated[AuthService, Depends(get_auth_service)],
+    session_id: Annotated[str | None, Cookie()] = None,
+) -> SessionModel:
+    if session_id is None:
+        raise AuthenticationError("Пользователь не залогинен.")
+    session = await svc.get_current_session(session_id)
+    if session is None:
+        raise AuthenticationError("Пользователь не залогинен.")
+    return session
+
+
+
+async def get_optional_current_user(
+    session: Annotated[SessionModel, Depends(get_current_session)],
+    svc: Annotated[AuthService, Depends(get_auth_service)],
+) -> UserModel | None:
+    return await svc.get_current_user(session)
 
 
 async def get_current_user(
-    uow: Annotated[UnitOfWork, Depends(get_uow)],
-    session_id: Annotated[str | None, Cookie()] = None,
+    user: Annotated[UserModel | None, Depends(get_optional_current_user)],
 ) -> UserModel:
-    if session_id is None:
-        raise AuthenticationError("Пользователь не залогинен.")
-    svc = AuthService(uow)
-    user = await svc.get_current_user(session_id)
     if user is None:
         raise AuthenticationError("Не найден пользователь.")
     return user
-
-
-async def get_auth_service(
-    uow: Annotated[UnitOfWork, Depends(get_uow)],
-) -> AuthService:
-    svc = AuthService(uow)
-    return svc
