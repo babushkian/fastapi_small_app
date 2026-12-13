@@ -14,9 +14,6 @@ class UserError(BusinessError):
     """Generic user error."""
 
 
-class UserNotFoundError(UserError):
-    """User not found (business-level)."""
+class AuthenticationError(BusinessError):
+    """Generic authentication error."""
 
-
-class WrongPasswordError(UserError):
-    """Wrong password error."""

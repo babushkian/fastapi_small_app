@@ -2,10 +2,10 @@ from collections.abc import Sequence
 from datetime import UTC, datetime, timedelta
 
 from app.auth import models
+from app.exceptions import AuthenticationError
 from app.interfaces import UnitOfWork
-from app.exceptions import UserNotFoundError, WrongPasswordError
 
-from .dtos import CredentialsDTO, WebSessionDTO, ChangePasswordDTO
+from .dtos import ChangePasswordDTO, CredentialsDTO, WebSessionDTO
 from .password import hash_password, verify_password
 from .sessions import create_session, hash_token
 
@@ -55,20 +55,22 @@ class AuthService:
 
         if session is None:
             return None
-        print("user_id:", session.user_id)
         user = await self.uow.users.get_active_user(session.user_id)
-        print("user:", user)
         return user
 
     async def list(self) -> Sequence[models.UserModel]:
         return await self.uow.users.list()
 
-    async def change_password(self,user_id, passwords: ChangePasswordDTO) -> models.UserModel:
+    async def change_password(
+        self, user_id: int, passwords: ChangePasswordDTO
+    ) -> models.UserModel:
         user = await self.uow.users.get(user_id)
         if user is None:
-            raise UserNotFoundError(f"Не обнаружен пользователь {user_id}.")
+            raise AuthenticationError(f"Не обнаружен пользователь {user_id}.")
+        if not user.is_active:
+            raise AuthenticationError("Пользователь отключен.")
         if not verify_password(passwords.old_password, user.password_hash):
-            raise WrongPasswordError("Неверный пароль.")
+            raise AuthenticationError("Ошибочный текущий пароль пароль.")
         user.password_hash = hash_password(passwords.new_password)
 
         await self.uow.sessions.delete_by_user_id(user.id)

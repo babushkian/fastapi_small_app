@@ -3,7 +3,7 @@ from __future__ import annotations
 from typing import TYPE_CHECKING, Annotated
 
 from fastapi import Cookie, Depends, HTTPException, status
-
+from app.exceptions import AuthenticationError
 from app.dependencies import get_uow
 from app.interfaces import UnitOfWork
 
@@ -18,11 +18,11 @@ async def get_current_user(
     session_id: Annotated[str | None, Cookie()] = None,
 ) -> UserModel:
     if session_id is None:
-        raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED)
+        raise AuthenticationError("Пользователь не залогинен.")
     svc = AuthService(uow)
     user = await svc.get_current_user(session_id)
     if user is None:
-        raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED)
+        raise AuthenticationError("Не найден пользователь.")
     return user
 
 

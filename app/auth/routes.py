@@ -122,7 +122,7 @@ async def change_password(
     data = ChangePasswordDTO(**passwords.model_dump())
     user = await svc.change_password(user.id, data)
     response = RedirectResponse(
-        url="/auth/login", status_code=status.HTTP_303_SEE_OTHER
+        url=request.url_for("login_page"), status_code=status.HTTP_303_SEE_OTHER
     )
     delete_session_cookie(response)
     return response

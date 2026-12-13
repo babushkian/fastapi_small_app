@@ -1,9 +1,11 @@
 from sys import prefix
+from urllib.parse import urlencode
 
-from fastapi import status
+from fastapi import Request, status
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse, Response
 from fastapi.staticfiles import StaticFiles
+from starlette.responses import RedirectResponse
 
 from app import exceptions
 from app.auth import router as auth_router
@@ -40,3 +42,11 @@ async def conflict_handler(request, exc: exceptions.AlreadyExistsError):
 @fast_app.exception_handler(exceptions.BusinessError)
 async def business_handler(request, exc: exceptions.BusinessError):
     return JSONResponse({"detail": str(exc)}, status_code=status.HTTP_400_BAD_REQUEST)
+
+
+@fast_app.exception_handler(exceptions.AuthenticationError)
+async def authentication_handler(request: Request, exc: exceptions.BusinessError):
+    base_url = request.url.path
+    params = {"category": "error", "message": str(exc)}
+    full_url = f"{base_url}?{urlencode(params)}"
+    return RedirectResponse(full_url, status_code=status.HTTP_303_SEE_OTHER)
