@@ -42,7 +42,7 @@ class SessionModel(Base):
     token_hash: Mapped[str] = mapped_column(String(64), unique=True)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
     expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), index=True)
-    csrf_token: Mapped[str] = mapped_column(String(32), nullable=True)
+    csrf_token: Mapped[str] = mapped_column(String(32), nullable=False)
     flash_messages: Mapped[list[dict[str, Any]]] = mapped_column(JSON, default=list, nullable=False)
     
     
