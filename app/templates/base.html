@@ -5,7 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
     <title>{% block title %}
         {% if title %}
-            {{ title }}
+        {{ title }}
         {% endif %}
         {% endblock %}
     </title>
@@ -15,14 +15,25 @@
 <div class="header">
     <nav class="header__row">
         <div class="links_block">
-                <a href=""> Оборудование </a>
-                <a href="">Заявки на ремонт</a>
+            <a href="{{url_for('register_page')}}"> Регистрация </a>
+            <a href="{{url_for('login_page')}}"> Логин </a>
+            <form action="{{url_for('logout')}}" method="POST">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+                <button type="submit">Логаут</button>
+            </form>
+            <a href="{{url_for('change_password_page')}}"> Смена пароля </a>
         </div>
         <div class="user_block">
-            <span>Выся Пупкин (студент)</span>
+            {% if user %}
+            <span>{{user.username}}</span>
             <form action="" method="get">
                 <button type="submit">выйти</button>
             </form>
+            {% else %}
+            <form action="" method="get">
+                <button type="submit">войти</button>
+            </form>
+            {% endif %}
         </div>
     </nav>
 </div>
@@ -36,18 +47,18 @@
 
 <script>
     function showNotification(type, message, timeout = 5000) {
-    const container = document.getElementById('notification-container');
-    if (!container) return;
+        const container = document.getElementById('notification-container');
+        if (!container) return;
 
-    const titles = {
-        success: 'Успех',
-        info: 'Информация',
-        error: 'Ошибка'
-    };
+        const titles = {
+            success: 'Успех',
+            info: 'Информация',
+            error: 'Ошибка'
+        };
 
-    const toast = document.createElement('div');
-    toast.className = `toast toast--${type}`;
-    toast.innerHTML = `
+        const toast = document.createElement('div');
+        toast.className = `toast toast--${type}`;
+        toast.innerHTML = `
         <div class="toast__body">
             <span class="toast__title">${titles[type] || 'Уведомление'}</span>
             <p class="toast__message">${message}</p>
@@ -55,27 +66,27 @@
         <button class="toast__close" type="button" aria-label="Закрыть уведомление">×</button>
     `;
 
-    const removeToast = () => {
-        if (!toast.classList.contains('toast--hide')) {
-            toast.classList.add('toast--hide');
-            toast.addEventListener('animationend', () => toast.remove(), { once: true });
-        }
-    };
+        const removeToast = () => {
+            if (!toast.classList.contains('toast--hide')) {
+                toast.classList.add('toast--hide');
+                toast.addEventListener('animationend', () => toast.remove(), {once: true});
+            }
+        };
 
-    const closeButton = toast.querySelector('.toast__close');
-    closeButton.addEventListener('click', () => {
-        clearTimeout(timerId);
-        removeToast();
-    });
+        const closeButton = toast.querySelector('.toast__close');
+        closeButton.addEventListener('click', () => {
+            clearTimeout(timerId);
+            removeToast();
+        });
 
-    container.appendChild(toast);
+        container.appendChild(toast);
 
-    const timerId = setTimeout(removeToast, timeout);
-}
+        const timerId = setTimeout(removeToast, timeout);
+    }
 
 
     const params = new URLSearchParams(window.location.search);
-    if  (params.has('category') & params.has('message')) {
+    if (params.has('category') & params.has('message')) {
         showNotification(params.get('category'), params.get('message'))
     }
 

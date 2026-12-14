@@ -4,7 +4,7 @@
     <h1 style="text-align: center; margin: 1rem;">Регистрация</h1>
 
     <form action="{{ url_for('register_user') }}" method="post">
-
+        <input type="hidden" name="csrf_token" value="{{ csrf_token }}"/>
         <div class="row_content row_grid_2">
             <label for="login_username">Пользователь</label>
             <input type="text" id="login_username" name="username" placeholder="Логин" required>

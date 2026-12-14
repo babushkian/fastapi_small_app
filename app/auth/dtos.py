@@ -1,17 +1,15 @@
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from datetime import datetime
 
 
 @dataclass(frozen=True)
 class WebSessionDTO:
-    user_id: int
     token_hash: str
     expires_at: datetime
     created_at: datetime
-    flash_messages: list
-    # TODO не должен быть None
-    csrf_token: str | None
-
+    csrf_token: str
+    flash_messages: list = field(default_factory=list)
+    user_id: int | None = None
 
 @dataclass(frozen=True)
 class CredentialsDTO:

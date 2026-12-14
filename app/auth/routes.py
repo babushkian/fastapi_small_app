@@ -19,6 +19,7 @@ from app.fastapi_instance import templates
 from .cookies import delete_session_cookie, set_session_cookie
 from .dependencies import (
     get_auth_service,
+    get_csrf_session,
     get_current_session,
     get_current_user,
     verify_csrf,
@@ -30,15 +31,26 @@ from .schemas import RegisterUser
 router = APIRouter()
 
 
-@router.get("/register", response_class=HTMLResponse)
-async def register_get(request: Request):
+@router.get(
+    "/register",
+    name="register_page",
+    dependencies=[Depends(verify_csrf)],
+    response_class=HTMLResponse,
+)
+async def register_page(
+    request: Request, session: Annotated[SessionModel, Depends(get_csrf_session)]
+):
     return templates.TemplateResponse(
-        request, "auth/register.html", context={"title": "Регистрация"}
+        request,
+        "auth/register.html",
+        context={"title": "Регистрация", "csrf_token": session.csrf_token},
     )
 
 
 @router.post(
-    "/register", response_class=RedirectResponse, status_code=status.HTTP_303_SEE_OTHER
+    "/register",
+    response_class=RedirectResponse,
+    status_code=status.HTTP_303_SEE_OTHER,
 )
 async def register_user(
     request: Request,
@@ -76,14 +88,14 @@ async def login_post(
     credentials: Annotated[LoginUser, Form()],
 ):
     data = CredentialsDTO(credentials.username, credentials.password)
-    session = await svc.login(data)
-    if session is None:
+    session_data = await svc.login(data)
+    if session_data is None:
         base_url = str(request.url_for("login_page"))
         params = {"category": "error", "message": "Неверные пользователь или пароль."}
         full_url = f"{base_url}?{urlencode(params, doseq=True)}"
         return RedirectResponse(full_url, status_code=status.HTTP_303_SEE_OTHER)
 
-    _, token = session
+    _, token = session_data
     response = RedirectResponse(
         url=request.url_for("homepage"), status_code=status.HTTP_303_SEE_OTHER
     )
@@ -93,14 +105,17 @@ async def login_post(
 
 @router.post("/logout")
 async def logout(
-    response: Response,
+    request: Request,
     svc: Annotated[AuthService, Depends(get_auth_service)],
     session_id: Annotated[str | None, Cookie()] = None,
 ):
     if session_id is not None:
         await svc.logout(session_id)
+    response = RedirectResponse(
+        url=request.url_for("login_page"), status_code=status.HTTP_303_SEE_OTHER
+    )
     delete_session_cookie(response)
-    return {"message": "Вы вышли из системы"}
+    return response
 
 
 # TODO заходить только в авторизованном виде
@@ -119,7 +134,8 @@ async def change_password_page(
 
 @router.post(
     "/change_password",
-    response_class=RedirectResponse, dependencies=[Depends(verify_csrf)],
+    response_class=RedirectResponse,
+    dependencies=[Depends(verify_csrf)],
 )
 async def change_password(
     request: Request,

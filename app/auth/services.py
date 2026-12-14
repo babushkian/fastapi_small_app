@@ -1,5 +1,5 @@
 from collections.abc import Sequence
-from datetime import UTC, datetime, timedelta
+from datetime import UTC, datetime
 
 from app.auth import models
 from app.exceptions import AuthenticationError
@@ -8,7 +8,7 @@ from app.settings import settings
 
 from .dtos import ChangePasswordDTO, CredentialsDTO, WebSessionDTO
 from .password import hash_password, verify_password
-from .sessions import create_session, get_csrf_token, hash_token
+from .sessions import create_csrf_token, create_session_token, hash_token
 
 
 class AuthService:
@@ -41,23 +41,35 @@ class AuthService:
         if not verify_password(credentials.password, user.password_hash):
             return None
 
-        s = create_session()
+        session_token = create_session_token()
         now = datetime.now(UTC)
         session_dto = WebSessionDTO(
             user_id=user.id,
-            token_hash=s.token_hash,
+            token_hash=session_token.token_hash,
             created_at=now,
             expires_at=now + settings.session_lifetime,
-            flash_messages=[],
-            csrf_token=get_csrf_token(),
+            csrf_token=create_csrf_token(),
         )
-        await self.uow.sessions.create_token(session_dto)
+        await self.uow.sessions.create_session(session_dto)
         await self.uow.commit()
-        return user, s.token
+        return user, session_token.token
+
+    async def create_pre_auth_session(self) -> tuple[models.SessionModel, str]:
+        session_token = create_session_token()
+        now = datetime.now(UTC)
+        session_dto = WebSessionDTO(
+            token_hash=session_token.token_hash,
+            created_at=now,
+            expires_at=now + settings.pre_auth_session_lifetime,
+            csrf_token=create_csrf_token(),
+        )
+        session = await self.uow.sessions.create_session(session_dto)
+        await self.uow.commit()
+        return  session, session_token.token
 
     async def logout(self, token: str) -> None:
         """Завершает сессию по токену."""
-        await self.uow.sessions.delete_token(hash_token(token))
+        await self.uow.sessions.delete_session(hash_token(token))
         await self.uow.commit()
 
     async def get_current_session(self, session_id: str) -> models.SessionModel | None:

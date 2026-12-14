@@ -33,8 +33,8 @@ class SessionModel(Base):
         Integer,
         primary_key=True,
     )
-    user_id: Mapped[int] = mapped_column(
-        ForeignKey("users.id", ondelete="CASCADE"), index=True
+    user_id: Mapped[int | None] = mapped_column(
+        ForeignKey("users.id", ondelete="CASCADE"), index=True, nullable=True
     )
     user: Mapped[UserModel] = relationship(
         "UserModel", back_populates="sessions", lazy="raise"

@@ -16,11 +16,13 @@ class AuthRepository:
     def __init__(self, session: AsyncSession):
         self.session = session
 
-    async def create_token(self, session_dto: WebSessionDTO) -> None:
+    async def create_session(self, session_dto: WebSessionDTO) -> SessionModel:
         session = SessionModel(**asdict(session_dto))
         self.session.add(session)
+        await self.session.flush()
+        return session
 
-    async def delete_token(self, token_hash: str) -> None:
+    async def delete_session(self, token_hash: str) -> None:
         await self.session.execute(
             delete(SessionModel).where(SessionModel.token_hash == token_hash)
         )
