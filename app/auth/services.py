@@ -8,7 +8,7 @@ from app.settings import settings
 
 from .dtos import ChangePasswordDTO, CredentialsDTO, WebSessionDTO
 from .password import hash_password, verify_password
-from .sessions import create_csrf_token, create_session_token, hash_token
+from .sessions import create_session_token, hash_token
 
 
 class AuthService:
@@ -48,7 +48,6 @@ class AuthService:
             token_hash=session_token.token_hash,
             created_at=now,
             expires_at=now + settings.session_lifetime,
-            csrf_token=create_csrf_token(),
         )
         await self.uow.sessions.create_session(session_dto)
         await self.uow.commit()
@@ -61,7 +60,6 @@ class AuthService:
             token_hash=session_token.token_hash,
             created_at=now,
             expires_at=now + settings.pre_auth_session_lifetime,
-            csrf_token=create_csrf_token(),
         )
         session = await self.uow.sessions.create_session(session_dto)
         await self.uow.commit()
