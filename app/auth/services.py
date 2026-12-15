@@ -31,9 +31,7 @@ class AuthService:
         await self.uow.commit()
         return user
 
-    async def login(
-        self, credentials: CredentialsDTO, token_hash: str
-    ) -> bool:
+    async def login(self, credentials: CredentialsDTO, token_hash: str) -> bool:
         """Авторизует пользователя, создаёт сессию и возвращает пользователя с токеном."""
         user = await self.uow.users.get_by_username(credentials.username)
         if (not user) or (user.is_active is False):
@@ -61,7 +59,7 @@ class AuthService:
         )
         session = await self.uow.sessions.create_session(session_dto)
         await self.uow.commit()
-        return  session
+        return session
 
     async def logout(self, token: str) -> None:
         """Завершает сессию по токену."""
@@ -72,11 +70,16 @@ class AuthService:
         """Возвращает валидную сессию по токену."""
         return await self.uow.sessions.get_valid(hash_token(session_id))
 
-    async def get_current_user(
-        self, session: models.SessionModel
-    ) -> models.UserModel | None:
-        """Возвращает активного пользователя по сессии."""
-        user = await self.uow.users.get_active_user(session.user_id)
+    async def get_current_user(self, session: models.SessionModel) -> models.UserModel:
+        """Возвращает активного пользователя по сессии.
+        У авторизованной сессии всегда есть пользователь.
+        """
+        # TODO нало явно передавать объект авторизованной сессии, а не модель, у которой не ясно, есть пользователь или нет.
+        user = await self.uow.users.get(session.user_id)
+        if user is None:
+            raise ValueError("Не найден пользователь!")
+        if not user.is_active:
+            raise ValueError(f"Пользователь {user.username} отключен.")
         return user
 
     async def list(self) -> Sequence[models.UserModel]:

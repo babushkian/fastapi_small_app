@@ -40,7 +40,7 @@ async def get_current_session(
     return session
 
 
-async def get_csrf_session(
+async def get_optional_csrf_session(
     svc: Annotated[AuthService, Depends(get_auth_service)],
     session: Annotated[SessionModel | None, Depends(get_session)],
     pre_auth_session_id: Annotated[str | None, Cookie()] = None,
@@ -62,7 +62,7 @@ class PreAuthSessionResult:
 
 
 async def get_or_create_pre_auth_session(
-    session: Annotated[SessionModel | None, Depends(get_csrf_session)],
+    session: Annotated[SessionModel | None, Depends(get_optional_csrf_session)],
     svc: Annotated[AuthService, Depends(get_auth_service)],
 ) -> PreAuthSessionResult:
     if session:
@@ -72,23 +72,16 @@ async def get_or_create_pre_auth_session(
     return PreAuthSessionResult(session=session, cookie_token=session_token.token)
 
 
-async def get_optional_current_user(
+async def get_current_user(
     session: Annotated[SessionModel, Depends(get_current_session)],
     svc: Annotated[AuthService, Depends(get_auth_service)],
-) -> UserModel | None:
+) -> UserModel:
     return await svc.get_current_user(session)
 
 
-async def get_current_user(
-    user: Annotated[UserModel | None, Depends(get_optional_current_user)],
-) -> UserModel:
-    if user is None:
-        raise AuthenticationError("Не найден пользователь.")
-    return user
-
 
 async def verify_csrf(
-    session: Annotated[SessionModel | None, Depends(get_csrf_session)],
+    session: Annotated[SessionModel | None, Depends(get_optional_csrf_session)],
     request: Request,
     csrf_form: Annotated[str | None, Form(alias="csrf_token")] = None,
     csrf_header: Annotated[str | None, Header(alias="X-CSRF-Token")] = None,

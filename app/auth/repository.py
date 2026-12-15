@@ -79,15 +79,6 @@ class UserRepository:
 
         return user
 
-    async def get_active_user(self, user_id: int) -> UserModel | None:
-        usr_res = await self.session.execute(
-            select(UserModel).where(
-                UserModel.id == user_id, UserModel.is_active.is_(True)
-            )
-        )
-        user = usr_res.scalar_one_or_none()
-        return user
-
     async def list(self) -> Sequence[UserModel]:
         stmt = select(UserModel)
         result = await self.session.execute(stmt)

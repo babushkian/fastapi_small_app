@@ -7,7 +7,6 @@ from fastapi import (
     Depends,
     Form,
     Request,
-    Response,
     status,
 )
 from starlette.responses import HTMLResponse, RedirectResponse
@@ -23,12 +22,11 @@ from .cookies import (
     set_session_cookie,
 )
 from .dependencies import (
+    PreAuthSessionResult,
     get_auth_service,
-    get_csrf_session,
     get_current_session,
     get_current_user,
     get_or_create_pre_auth_session,
-    PreAuthSessionResult,
     verify_csrf,
 )
 from .dtos import ChangePasswordDTO, CredentialsDTO
@@ -179,7 +177,7 @@ async def change_password(
         return RedirectResponse(full_url)
 
     data = ChangePasswordDTO(**passwords.model_dump())
-    user = await svc.change_password(user.id, data)
+    await svc.change_password(user.id, data)
     response = RedirectResponse(url=request.url_for("login_page"), status_code=status.HTTP_303_SEE_OTHER)
     delete_session_cookie(response)
     return response
