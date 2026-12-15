@@ -66,7 +66,6 @@ async def register_page(
 @router.post(
     "/register",
     response_class=RedirectResponse,
-    status_code=status.HTTP_303_SEE_OTHER,
 )
 async def register_user(
     request: Request,
@@ -109,7 +108,6 @@ async def login_page(
 @router.post(
     "/login",
     response_class=RedirectResponse,
-    status_code=status.HTTP_303_SEE_OTHER,
 )
 async def login_post(
     request: Request,
@@ -120,20 +118,20 @@ async def login_post(
     session_token = create_session_token()
     success = await svc.login(data, session_token.token_hash)
     if not success:
-        base_url = str(request.url_for("login_page"))
+        base_url = str(request.url.path)
         params = {"category": "error", "message": "Неверные пользователь или пароль."}
         full_url = f"{base_url}?{urlencode(params, doseq=True)}"
-        return RedirectResponse(full_url)
+        return RedirectResponse(full_url, status_code=status.HTTP_303_SEE_OTHER)
 
-    response = RedirectResponse(url=request.url_for("homepage"))
+    response = RedirectResponse(url=request.url_for("homepage"), status_code=status.HTTP_303_SEE_OTHER)
     set_session_cookie(response, session_token.token)
+    delete_pre_auth_session_cookie(response)
     return response
 
 
 @router.post(
     "/logout",
     response_class=RedirectResponse,
-    status_code=status.HTTP_303_SEE_OTHER,
 )
 async def logout(
     request: Request,
@@ -142,7 +140,7 @@ async def logout(
 ):
     if session_id is not None:
         await svc.logout(session_id)
-    response = RedirectResponse(url=request.url_for("login_page"))
+    response = RedirectResponse(url=request.url_for("login_page"), status_code=status.HTTP_303_SEE_OTHER,)
     delete_session_cookie(response)
     return response
 
@@ -164,7 +162,6 @@ async def change_password_page(
 @router.post(
     "/change_password",
     response_class=RedirectResponse,
-    status_code=status.HTTP_303_SEE_OTHER,
 )
 async def change_password(
     request: Request,
@@ -183,7 +180,7 @@ async def change_password(
 
     data = ChangePasswordDTO(**passwords.model_dump())
     user = await svc.change_password(user.id, data)
-    response = RedirectResponse(url=request.url_for("login_page"))
+    response = RedirectResponse(url=request.url_for("login_page"), status_code=status.HTTP_303_SEE_OTHER)
     delete_session_cookie(response)
     return response
 

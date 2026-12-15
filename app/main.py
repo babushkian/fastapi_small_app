@@ -44,9 +44,16 @@ async def business_handler(request, exc: exceptions.BusinessError):
     return JSONResponse({"detail": str(exc)}, status_code=status.HTTP_400_BAD_REQUEST)
 
 
-@fast_app.exception_handler(exceptions.AuthenticationError)
-async def authentication_handler(request: Request, exc: exceptions.BusinessError):
+@fast_app.exception_handler(exceptions.AuthenticationError, )
+async def authentication_handler(request: Request, exc: exceptions.AuthenticationError):
     base_url = request.url.path
+    params = {"category": "error", "message": str(exc)}
+    full_url = f"{base_url}?{urlencode(params)}"
+    return RedirectResponse(full_url, status_code=status.HTTP_303_SEE_OTHER)
+
+@fast_app.exception_handler(exceptions.CSRFError)
+async def csrf_error_handler(request: Request, exc: exceptions.CSRFError):
+    base_url = request.url_for("login_page")
     params = {"category": "error", "message": str(exc)}
     full_url = f"{base_url}?{urlencode(params)}"
     return RedirectResponse(full_url, status_code=status.HTTP_303_SEE_OTHER)
