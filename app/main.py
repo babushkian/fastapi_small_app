@@ -46,7 +46,7 @@ async def business_handler(request, exc: exceptions.BusinessError):
 
 @fast_app.exception_handler(exceptions.AuthenticationError, )
 async def authentication_handler(request: Request, exc: exceptions.AuthenticationError):
-    base_url = request.url.path
+    base_url = request.url_for("login_page")
     params = {"category": "error", "message": str(exc)}
     full_url = f"{base_url}?{urlencode(params)}"
     return RedirectResponse(full_url, status_code=status.HTTP_303_SEE_OTHER)
