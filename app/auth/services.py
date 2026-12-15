@@ -32,38 +32,36 @@ class AuthService:
         return user
 
     async def login(
-        self, credentials: CredentialsDTO
-    ) -> tuple[models.UserModel, str] | None:
+        self, credentials: CredentialsDTO, token_hash: str
+    ) -> bool:
         """Авторизует пользователя, создаёт сессию и возвращает пользователя с токеном."""
         user = await self.uow.users.get_by_username(credentials.username)
         if (not user) or (user.is_active is False):
-            return None
+            return False
         if not verify_password(credentials.password, user.password_hash):
-            return None
+            return False
 
-        session_token = create_session_token()
         now = datetime.now(UTC)
         session_dto = WebSessionDTO(
             user_id=user.id,
-            token_hash=session_token.token_hash,
+            token_hash=token_hash,
             created_at=now,
             expires_at=now + settings.session_lifetime,
         )
         await self.uow.sessions.create_session(session_dto)
         await self.uow.commit()
-        return user, session_token.token
+        return True
 
-    async def create_pre_auth_session(self) -> tuple[models.SessionModel, str]:
-        session_token = create_session_token()
+    async def create_pre_auth_session(self, token_hash: str) -> models.SessionModel:
         now = datetime.now(UTC)
         session_dto = WebSessionDTO(
-            token_hash=session_token.token_hash,
+            token_hash=token_hash,
             created_at=now,
             expires_at=now + settings.pre_auth_session_lifetime,
         )
         session = await self.uow.sessions.create_session(session_dto)
         await self.uow.commit()
-        return  session, session_token.token
+        return  session
 
     async def logout(self, token: str) -> None:
         """Завершает сессию по токену."""
